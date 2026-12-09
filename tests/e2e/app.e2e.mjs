@@ -61,6 +61,14 @@ const serveConfig = (live) => (route) =>
     body: CONFIG.replace(SWITCH, `export const STORE_LIVE = ${live};`),
   });
 
+// The lessons and categories as the app sees them, for expectations that
+// follow the content instead of hard-coding it.
+assert.ok(existsSync(`${WWW}js/content.js`), 'www/js/content.js is missing: run `npm run build` first');
+const { LESSONS } = await import('../../www/js/content.js');
+const { GROUPS, TRACKS } = await import('../../www/js/tracks.js');
+const LIVE_GROUPS = GROUPS.filter((g) => TRACKS.some((t) => t.group === g.key && LESSONS.fr.some((l) => l.track === t.id)));
+const TOTAL = LESSONS.fr.length;
+
 const tap = async (page, selector) => {
   await page.waitForTimeout(GUARD_MS);
   await page.locator(selector).tap();
@@ -90,8 +98,9 @@ test('B2, B17, B33, B53: a French phone opens on the French home screen, offline
   });
   assert.equal(await page.getAttribute('html', 'lang'), 'fr');
   assert.equal(await page.getAttribute('html', 'dir'), 'ltr');
-  assert.equal(await page.locator('.track-row').count(), 4);
-  assert.equal(await page.getAttribute('.resume', 'href'), '#/l/plomberie/deboucher-un-evier');
+  assert.equal(await page.locator('.group-row').count(), LIVE_GROUPS.length, 'one card per category with lessons');
+  const first = LESSONS.fr[0];
+  assert.equal(await page.getAttribute('.resume', 'href'), `#/l/${first.track}/${first.slug}`, 'nothing done: the first lesson');
   assert.match(await page.locator('.resume small').textContent(), /^Commencer/);
   assert.equal(await overflows(page), false);
   assert.deepEqual(outside, [], 'fonts, icons and lessons all ship inside the app');
@@ -116,6 +125,8 @@ test('B17, B37, B42, B9: an Arabic phone opens in Arabic; the choice of language
 
 test('B3, B4, B36, B40, B41, B33, B34: a reader finishes a lesson through its quiz', async () => {
   const { page, errors, close } = await open();
+  await tap(page, '.band a[href="#/g/travaux"]');
+  await atHash(page, '#/g/travaux');
   await tap(page, '.track-row >> nth=0');
   await atHash(page, '#/t/plomberie');
   assert.equal(await page.locator('.lesson-row').count(), 3);
@@ -148,22 +159,26 @@ test('B3, B4, B36, B40, B41, B33, B34: a reader finishes a lesson through its qu
   assert.match(await page.locator('.th-progress').textContent(), /1\/3/);
   assert.match(await page.locator('.btn-primary').first().textContent(), /Continuer/);
   await page.goBack();
+  await atHash(page, '#/g/travaux');
+  await page.goBack();
   await atHash(page, '#/');
-  assert.match(await page.locator('.pc-top strong').textContent(), /1 \/ 12/);
-  assert.match(await page.locator('.resume strong').textContent(), /robinet/);
+  assert.match(await page.locator('.pc-top strong').textContent(), new RegExp(`1 / ${TOTAL}`));
+  assert.match(await page.locator('.resume strong').textContent(), /robinet/, 'home carries on with plumbing');
   assert.deepEqual(errors, []);
   await close();
 });
 
-test('B6, B7, B35, B43: after a track is finished, "Retour au parcours" goes back and one tap reaches home', async () => {
-  const { page, close } = await open();
-  await tap(page, '.track-row >> nth=3');
+test('B6, B7, B35, B43: after a track is finished, "Retour au parcours" goes back and two taps reach home', async () => {
+  const { page, close } = await open('#/g/evenement');
+  await tap(page, '.track-row[href="#/t/magie"]');
   await tap(page, '.lesson-row >> nth=0');
   await tap(page, '.pager-link.end');
   await tap(page, '.pager-link.end');
   await tap(page, '.pager-link.end'); // "Retour au parcours"
   await atHash(page, '#/t/magie');
-  assert.equal(await stackSize(page), 2, 'home and the track, nothing stacked twice');
+  assert.equal(await stackSize(page), 2, 'the category and the track, nothing stacked twice');
+  await tap(page, '[data-action="back"]');
+  await atHash(page, '#/g/evenement');
   await tap(page, '[data-action="back"]');
   await atHash(page, '#/');
   await close();
@@ -183,16 +198,16 @@ test('B6: a link to the previous lesson goes back instead of stacking it', async
 test('B6: a double tap moves one screen, not two', async () => {
   const { page, close } = await open();
   // Raw taps land at screen coordinates: bring the row on screen first.
-  await page.locator('.track-row >> nth=0').scrollIntoViewIfNeeded();
+  await page.locator('.group-row >> nth=0').scrollIntoViewIfNeeded();
   await page.waitForTimeout(GUARD_MS);
-  const box = await page.locator('.track-row >> nth=0').boundingBox();
+  const box = await page.locator('.group-row >> nth=0').boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.touchscreen.tap(x, y);
   await page.waitForTimeout(80);
   await page.touchscreen.tap(x, y);
   await page.waitForTimeout(GUARD_MS);
-  assert.equal(await page.evaluate(() => location.hash), '#/t/plomberie');
+  assert.equal(await page.evaluate(() => location.hash), `#/g/${LIVE_GROUPS[0].key}`);
   await close();
 });
 
@@ -210,18 +225,20 @@ test('B8: going back restores the scroll position of the screen left', async () 
   await close();
 });
 
-test('B10, B7: opened straight onto a lesson, the back arrow walks up to home', async () => {
+test('B10, B7: opened straight onto a lesson, the back arrow walks up to its category, then home', async () => {
   const { page, close } = await open('#/l/climatisation/entretien-climatiseur');
   assert.equal(await heading(page), 'Entretenir son climatiseur soi-même');
   await tap(page, '[data-action="back"]');
   await atHash(page, '#/t/climatisation');
+  await tap(page, '[data-action="back"]');
+  await atHash(page, '#/g/travaux');
   await tap(page, '[data-action="back"]');
   await atHash(page, '#/');
   await close();
 });
 
 test('B5: an unknown address shows the home screen and becomes #/', async () => {
-  for (const path of ['#/l/plomberie/nope', '#/t/cuisine', '#/l/nope/nothing']) {
+  for (const path of ['#/l/plomberie/nope', '#/t/cuisine', '#/l/nope/nothing', '#/g/nope']) {
     const { page, close } = await open(path);
     assert.equal(await page.locator('.home-head').count(), 1, path);
     assert.equal(await page.evaluate(() => location.hash), '#/', path);
@@ -275,15 +292,13 @@ test('B19, B27, B38, B49: once the shop is online, store links open outside the 
 });
 
 test('home: the band, « Pourquoi » with the real lesson lengths, the pros band and the footer links', async () => {
-  const { LESSONS } = await import('../../www/js/content.js');
-  const { TRACKS } = await import('../../www/js/tracks.js');
   for (const [locale, words] of [['fr-FR', (a, b) => `De ${a} à ${b} minutes`], ['ar-DZ', (a, b) => `من ${a} إلى ${b} دقيقة`]]) {
     const { page, errors, close } = await open('', { context: { locale } });
     const lang = locale.slice(0, 2);
     const minutes = LESSONS[lang].map((l) => l.minutes);
-    // The teal band: one 3D emoji disc per track, named for screen readers.
+    // The teal band: one 3D emoji disc per category, named for screen readers.
     const band = await page.$$eval('.band a', (links) => links.map((a) => [a.getAttribute('href'), a.textContent.trim(), a.querySelector('img').getAttribute('src')]));
-    assert.deepEqual(band, TRACKS.map((t) => [`#/t/${t.id}`, t.name[lang], `assets/${t.emoji}.webp`]));
+    assert.deepEqual(band, LIVE_GROUPS.map((g) => [`#/g/${g.key}`, g.name[lang], `assets/category-emoji/${g.key}.webp`]));
     assert.equal(await page.locator('.why-card').count(), 3);
     assert.equal((await page.locator('.why-card h3 >> nth=1').textContent()).trim(), words(Math.min(...minutes), Math.max(...minutes)));
     assert.equal(await page.locator('.why-list li').count(), 3);
@@ -293,19 +308,37 @@ test('home: the band, « Pourquoi » with the real lesson lengths, the pros band
       assert.deepEqual(link.slice(0, 2), ['_blank', 'noopener']);
       assert.ok(link[2], 'an image link has a name');
     }
-    assert.equal(await page.getAttribute('.cta a', 'href'), '#/l/plomberie/deboucher-un-evier', 'the ribbon opens the next lesson');
+    assert.equal(await page.getAttribute('.cta a', 'href'), `#/l/${LESSONS.fr[0].track}/${LESSONS.fr[0].slug}`, 'the ribbon opens the next lesson');
     assert.equal(await overflows(page), false, `${locale}: the tilted title does not widen the page`);
     assert.deepEqual(errors, [], locale);
     await close();
   }
 });
 
-test('a track opens like a de9de9.dz group page: its emoji over the arch with the group\'s scene', async () => {
-  const { TRACKS } = await import('../../www/js/tracks.js');
-  for (const track of TRACKS) {
+test('a category opens like a de9de9.dz group page and lists its tracks; the back arrow goes home', async () => {
+  for (const group of LIVE_GROUPS) {
+    const { page, errors, close } = await open(`#/g/${group.key}`);
+    const tracks = TRACKS.filter((t) => t.group === group.key && LESSONS.fr.some((l) => l.track === t.id));
+    assert.equal(await heading(page), group.name.fr);
+    assert.equal(await page.getAttribute('.arch-scene', 'src'), `assets/category-scene/${group.key}.webp`, group.key);
+    assert.equal(await page.getAttribute('.arch-bubble img', 'src'), `assets/category-emoji/${group.key}.webp`, group.key);
+    assert.deepEqual(await page.$$eval('.track-row', (rows) => rows.map((a) => a.getAttribute('href'))), tracks.map((t) => `#/t/${t.id}`));
+    assert.equal(await page.locator('.bubbles .emoji-disc').count(), tracks.length);
+    const broken = await page.$$eval('img', (imgs) => imgs.filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src));
+    assert.deepEqual(broken, [], group.key);
+    assert.equal(await overflows(page), false, group.key);
+    await tap(page, '[data-action="back"]');
+    await atHash(page, '#/');
+    assert.deepEqual(errors, [], group.key);
+    await close();
+  }
+});
+
+test('a track opens like a de9de9.dz group page: its emoji over the arch with its category\'s scene', async () => {
+  for (const track of TRACKS.filter((t) => LESSONS.fr.some((l) => l.track === t.id))) {
     const { page, errors, close } = await open(`#/t/${track.id}`);
     assert.equal(await page.getAttribute('.arch-bubble img', 'src'), `assets/${track.emoji}.webp`, track.id);
-    assert.equal(await page.getAttribute('.arch-scene', 'src'), `assets/category-scene/${track.scene}.webp`, track.id);
+    assert.equal(await page.getAttribute('.arch-scene', 'src'), `assets/category-scene/${track.group}.webp`, track.id);
     assert.equal(await page.getAttribute('.arch', 'aria-hidden'), 'true');
     const broken = await page.$$eval('img', (imgs) => imgs.filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src));
     assert.deepEqual(broken, [], track.id);
@@ -380,14 +413,12 @@ test('B44: a lesson finished in French counts in Arabic too', async () => {
 });
 
 test('B33, B34: with every lesson done, home says so and tracks offer a review', async () => {
-  const keys = await (async () => {
-    const { LESSONS } = await import('../../www/js/content.js');
-    return LESSONS.fr.map((l) => l.key);
-  })();
+  const keys = LESSONS.fr.map((l) => l.key);
   const { page, close } = await open('', { route: seedDone(keys) });
   assert.equal(await page.locator('.resume').count(), 0);
   assert.match(await page.locator('.all-done').textContent(), /Toutes les leçons sont terminées/);
   assert.equal(await page.locator('.cta').count(), 0, 'no « next lesson » ribbon when none is left');
+  await tap(page, '.band a[href="#/g/travaux"]');
   await tap(page, '.track-row >> nth=0');
   await atHash(page, '#/t/plomberie');
   assert.match(await page.locator('.track-head .btn-primary').textContent(), /Revoir le parcours/);

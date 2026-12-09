@@ -3,9 +3,9 @@ import { APP_LINKS, SERVICES_URL, SOCIAL_LINKS, STORE_LIVE } from './config.js';
 import { dir, t } from './i18n.js';
 import { markDone, readDone, readLocale, saveLocale } from './progress.js';
 import { setupQuiz } from './quiz.js';
-import { homeHref, lessonHref, navigation, nextLesson, parentHref, parseRoute, trackHref } from './routes.js';
+import { groupHref, homeHref, lessonHref, navigation, nextLesson, parentHref, parseRoute, resumeLesson, trackHref } from './routes.js';
 import { SHELVES, shelfUrl, storeUrl } from './shelves.js';
-import { groupEmoji, trackEmoji, trackScene, TRACKS } from './tracks.js';
+import { GROUPS, groupEmoji, groupScene, trackEmoji, TRACKS } from './tracks.js';
 
 const app = document.getElementById('app');
 let locale = readLocale();
@@ -21,6 +21,10 @@ const esc = (value) =>
   String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const lessonsOf = (trackId) => LESSONS[locale].filter((l) => l.track === trackId);
 const findTrack = (id) => TRACKS.find((track) => track.id === id && lessonsOf(id).length > 0);
+// A category's tracks that have lessons, and the categories that have some.
+const tracksOf = (key) => TRACKS.filter((track) => track.group === key && lessonsOf(track.id).length > 0);
+const findGroup = (key) => GROUPS.find((group) => group.key === key && tracksOf(key).length > 0);
+const groupName = (key) => GROUPS.find((group) => group.key === key).name[locale];
 // Links out of the app open in the phone's browser.
 const outLink = (href, cls, label) =>
   `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener">${label} ${ICON.out}</a>`;
@@ -101,9 +105,10 @@ function homeScreen() {
   const done = readDone();
   const all = LESSONS[locale];
   const doneCount = all.filter((l) => done.has(l.key)).length;
-  const next = nextLesson(all, done);
+  const next = resumeLesson(all, done);
   const minutes = all.map((l) => l.minutes);
   const tracks = TRACKS.filter((track) => lessonsOf(track.id).length > 0);
+  const groups = GROUPS.filter((group) => tracksOf(group.key).length > 0);
   const trackName = (id) => esc(TRACKS.find((x) => x.id === id).name[locale]);
 
   const languages = ['fr', 'ar']
@@ -114,12 +119,13 @@ function homeScreen() {
     )
     .join('');
 
-  const band = tracks
+  // de9de9.dz's band: one 3D emoji disc per category.
+  const band = groups
     .map(
-      (track) => `
+      (group) => `
         <li>
-          <a class="band-disc" href="${trackHref(track.id)}">
-            <img src="${trackEmoji(track)}" alt=""><span class="sr-only">${esc(track.name[locale])}</span>
+          <a class="band-disc" href="${groupHref(group.key)}">
+            <img src="${groupEmoji(group.key)}" alt=""><span class="sr-only">${esc(group.name[locale])}</span>
           </a>
         </li>`,
     )
@@ -140,19 +146,20 @@ function homeScreen() {
       </a>`
     : `<p class="all-done">${ICON.check}${tr('home.allDone')}</p>`;
 
-  const trackRows = tracks
-    .map((track) => {
-      const list = lessonsOf(track.id);
-      const n = list.filter((l) => done.has(l.key)).length;
+  const groupRows = groups
+    .map((group) => {
+      const list = tracksOf(group.key);
+      const lessons = list.flatMap((track) => lessonsOf(track.id));
+      const n = lessons.filter((l) => done.has(l.key)).length;
       return `
         <li>
-          <a class="track-row card tap" href="${trackHref(track.id)}">
-            ${emojiDisc(trackEmoji(track))}
+          <a class="group-row card tap" href="${groupHref(group.key)}">
+            ${emojiDisc(groupEmoji(group.key))}
             <span class="grow">
-              <span class="group-tag"><img src="${groupEmoji(track)}" alt="">${esc(track.group[locale])}</span>
-              <strong class="row-title">${esc(track.name[locale])}</strong>
-              <span class="row-meta">${list.length} ${tr('track.lessons')} · ${count(n, list.length)} ${tr('track.done')}</span>
-              ${bar(n, list.length)}
+              <strong class="row-title">${esc(group.name[locale])}</strong>
+              <span class="row-tracks">${list.map((track) => esc(track.name[locale])).join(' · ')}</span>
+              <span class="row-meta">${count(n, lessons.length)} ${tr('track.done')}</span>
+              ${bar(n, lessons.length)}
             </span>
             ${ICON.chevron}
           </a>
@@ -229,8 +236,8 @@ function homeScreen() {
             <p class="stat-text">${tr('home.statText').replace('{tracks}', tracks.length)}</p>
           </div>
         </div>
-        <h2 class="section-title">${tr('home.tracks')}</h2>
-        <ul class="track-list">${trackRows}</ul>
+        <h2 class="section-title">${tr('home.groups')}</h2>
+        <ul class="track-list">${groupRows}</ul>
         <section class="why" aria-labelledby="why-title">
           <h2 class="why-title" id="why-title">${tr('home.whyTitle')}</h2>
           <ul class="why-cards">${whyCards}</ul>
@@ -270,6 +277,56 @@ function homeScreen() {
     </div>`;
 }
 
+// A category: the head of a de9de9.dz group page (name, the arch with the
+// group's scene, its emoji on top), its tracks' emojis as bubbles, and the
+// tracks themselves.
+function groupScreen(group) {
+  const done = readDone();
+  const list = tracksOf(group.key);
+  const lessonCount = list.reduce((sum, track) => sum + lessonsOf(track.id).length, 0);
+
+  const rows = list
+    .map((track) => {
+      const lessons = lessonsOf(track.id);
+      const n = lessons.filter((l) => done.has(l.key)).length;
+      return `
+        <li>
+          <a class="track-row card tap" href="${trackHref(track.id)}">
+            ${emojiDisc(trackEmoji(track))}
+            <span class="grow">
+              <strong class="row-title">${esc(track.name[locale])}</strong>
+              <span class="row-summary">${esc(track.tagline[locale])}</span>
+              <span class="row-meta">${lessons.length} ${tr('track.lessons')} · ${count(n, lessons.length)} ${tr('track.done')}</span>
+              ${bar(n, lessons.length)}
+            </span>
+            ${ICON.chevron}
+          </a>
+        </li>`;
+    })
+    .join('');
+
+  return `
+    <div class="screen">
+      ${topbar(group.name[locale], { reveal: true })}
+      <div class="content">
+        <header class="hero track-hero group-hero">
+          <div class="th-copy">
+            <h1 tabindex="-1">${esc(group.name[locale])}</h1>
+            <p class="tagline">${tr('group.count').replace('{tracks}', list.length).replace('{lessons}', lessonCount)}</p>
+            <div class="bubbles" aria-hidden="true">${list.map((track) => emojiDisc(trackEmoji(track), 'small')).join('')}</div>
+          </div>
+          <div class="arch" aria-hidden="true">
+            <span class="arch-shape"></span>
+            <img class="arch-scene" src="${groupScene(group.key)}" alt="">
+            ${emojiDisc(groupEmoji(group.key), 'arch-bubble')}
+          </div>
+        </header>
+        <h2 class="section-title">${tr('group.tracks')}</h2>
+        <ul class="track-list">${rows}</ul>
+      </div>
+    </div>`;
+}
+
 function trackScreen(track) {
   const done = readDone();
   const list = lessonsOf(track.id);
@@ -304,13 +361,13 @@ function trackScreen(track) {
       <div class="content">
         <header class="hero track-hero">
           <div class="th-copy">
-            <p class="group-tag"><img src="${groupEmoji(track)}" alt="">${esc(track.group[locale])}</p>
+            <p class="group-tag"><img src="${groupEmoji(track.group)}" alt="">${esc(groupName(track.group))}</p>
             <h1 tabindex="-1">${esc(track.name[locale])}</h1>
             <p class="tagline">${esc(track.tagline[locale])}</p>
           </div>
           <div class="arch" aria-hidden="true">
             <span class="arch-shape"></span>
-            <img class="arch-scene" src="${trackScene(track)}" alt="">
+            <img class="arch-scene" src="${groupScene(track.group)}" alt="">
             ${emojiDisc(trackEmoji(track), 'arch-bubble')}
           </div>
         </header>
@@ -456,6 +513,10 @@ function lessonScreen(track, lesson) {
 // ---------- navigation ----------
 
 function screenFor(route) {
+  if (route.name === 'group') {
+    const group = findGroup(route.group);
+    return group ? groupScreen(group) : null;
+  }
   const track = route.name === 'home' ? undefined : findTrack(route.track);
   if (route.name === 'track' && track) return trackScreen(track);
   if (route.name === 'lesson' && track) {
@@ -543,7 +604,7 @@ function goBack() {
     return;
   }
   // Opened straight onto this screen: there is nothing behind it, go up.
-  const parent = parentHref(parseRoute(location.hash));
+  const parent = parentHref(parseRoute(location.hash), (id) => TRACKS.find((track) => track.id === id)?.group);
   history.replaceState({ trail: [parent], scrollY: 0 }, '', parent);
   render('back');
   window.scrollTo(0, 0);

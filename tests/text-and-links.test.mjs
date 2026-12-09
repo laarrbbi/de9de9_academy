@@ -15,7 +15,7 @@ test('both languages have exactly the same interface keys, none empty', () => {
 
 test('every interface key the screens use exists', () => {
   const main = readFileSync(new URL('../www/js/main.js', import.meta.url), 'utf8');
-  const literal = [...main.matchAll(/['`]((?:app|nav|home|track|lesson|quiz)\.[a-zA-Z.]+)['`]/g)].map((m) => m[1]);
+  const literal = [...main.matchAll(/['`]((?:app|nav|home|group|track|lesson|quiz)\.[a-zA-Z.]+)['`]/g)].map((m) => m[1]);
   const templated = ['beginner', 'intermediate'].map((l) => `lesson.level.${l}`).concat(['low', 'medium', 'high'].map((r) => `lesson.risk.${r}`));
   assert.ok(literal.length > 30, 'found the keys in main.js');
   for (const key of [...literal, ...templated]) assert.ok(key in STRINGS.fr, `missing key ${key}`);
@@ -61,14 +61,21 @@ test('every shelf has a French and an Arabic slug and name', () => {
 });
 
 // B47: every track has its pictures; B54: the mobile platform rules hold.
-test('every track has its de9de9.dz pictures: emoji, group emoji and scene', async () => {
-  const { groupEmoji, trackEmoji, trackScene, TRACKS } = await import('../www/js/tracks.js');
+test('every category and track has its de9de9.dz pictures', async () => {
+  const { GROUPS, groupEmoji, groupScene, trackEmoji, TRACKS } = await import('../www/js/tracks.js');
+  const keys = GROUPS.map((g) => g.key);
+  assert.equal(GROUPS.length, 9, 'the nine categories of the shop');
+  for (const group of GROUPS) {
+    assert.ok(group.name.fr && group.name.ar, group.key);
+    for (const file of [groupEmoji(group.key), groupScene(group.key)]) {
+      assert.ok(existsSync(new URL(`../www/${file}`, import.meta.url)), `${group.key}: ${file}`);
+    }
+  }
   for (const track of TRACKS) {
+    assert.ok(keys.includes(track.group), `${track.id}: unknown category ${track.group}`);
     // A sub-category emoji, or the group's when de9de9.dz has none.
     assert.match(track.emoji, /^(subcategory-emoji\/[a-z-]+|category-emoji\/[a-z-]+)$/, track.id);
-    for (const file of [trackEmoji(track), groupEmoji(track), trackScene(track)]) {
-      assert.ok(existsSync(new URL(`../www/${file}`, import.meta.url)), `${track.id}: ${file}`);
-    }
+    assert.ok(existsSync(new URL(`../www/${trackEmoji(track)}`, import.meta.url)), `${track.id}: ${trackEmoji(track)}`);
   }
 });
 
