@@ -47,26 +47,44 @@ without them.
 
 ## What's in it
 
-| Track | Store shelf | Lessons |
-|---|---|---|
-| Plomberie | Travaux › Plomberie | Unblocking a sink · Fixing a dripping tap · Finding and fixing a leak |
-| Électricité | Travaux › Électricité | Understanding the panel · Voltage tester and multimeter · Replacing a socket |
-| Climatisation | Travaux › Climatisation | How an AC works · Maintenance you can do · Settings and troubleshooting |
-| Magie de cartes | none yet (the store sells no playing cards) | The key card · The 21-card trick · The double lift |
+14 courses of 3 lessons, in the nine categories of the De9De9 shop. Every
+lesson is in French and Arabic.
 
-12 lessons, each in French and Arabic. The app opens in Arabic on an Arabic
-phone and in French otherwise; the reader can switch on the home screen.
-Finished lessons are kept on the phone and count in both languages.
+| Category | Course | Store shelf | Lessons |
+|---|---|---|---|
+| Beauté | Coiffure | Coiffure | Drying without damage · Straightening · Curls and volume |
+| Electronique | Wi-Fi et réseau | Réseau | Placing the box · Securing the Wi-Fi · Going wired |
+| Santé | Suivi santé à la maison | Suivi santé maison | Blood pressure · Pulse oximeter · Temperature and pill box |
+| Cours particuliers | Musique | Musique | Tuning a guitar · Tempo and first chords · First derbouka rhythm |
+| Sport | Fitness à la maison | Fitness maison | Warm-up and basic moves · Bands and door pull-up bar · Kettlebell swing |
+| Évènement | Magie de cartes | none (the store sells no playing cards) | The key card · The 21-card trick · The double lift |
+| Évènement | Photo et vidéo au téléphone | Photo/Vidéo | Steady framing · Light · Clean sound and memory card |
+| Maintenance domestique | Ménage | Ménage | Safe cleaning products · Steam cleaner · Looking after a vacuum |
+| Travaux | Plomberie | Plomberie | Unblocking a sink · Dripping tap · Finding and fixing a leak |
+| Travaux | Électricité | Électricité | The panel · Voltage tester and multimeter · Replacing a socket |
+| Travaux | Climatisation | Climatisation | How an AC works · Maintenance you can do · Settings and faults |
+| Travaux | Peinture | Peinture | Preparing the wall · Protecting the room · Painting with a roller |
+| Travaux | Sécurité incendie | Anti-incendie | Smoke and CO detectors · Using an extinguisher · Pan fire and burns |
+| Auto / Véhicule | Entretien de la voiture | Mécanicien / Diagnostic auto | Tyre pressure · Flat battery · Engine light and OBD2 |
+
+42 lessons. The app opens in Arabic on an Arabic phone and in French
+otherwise; the reader can switch on the home screen. Finished lessons are
+kept on the phone and count in both languages.
+
+The research behind the courses, the sources of every lesson, and the map of
+the courses still to write for every shelf of the shop are in
+[`content/research/`](content/research/README.md).
 
 ## Where things are
 
 | Path | What |
 |---|---|
 | `content/lessons/<fr\|ar>/<track>/<lesson>.md` | The lessons, one file per language |
+| `content/research/` | The course map for every shelf, the sources of each lesson, and the brief courses are written from |
 | `scripts/content.mjs` | Lesson rules, Markdown to HTML, French/Arabic parity |
 | `scripts/build-content.mjs` | Writes `www/js/content.js` (generated, not in git) |
-| `www/js/main.js` | The screens: home, track, lesson, and navigation |
-| `www/js/tracks.js` | The tracks: names, taglines, store group and shelf |
+| `www/js/main.js` | The screens: home, category, track, lesson, and navigation |
+| `www/js/tracks.js` | The nine categories, and the tracks: names, taglines, category, shelf, emoji |
 | `www/js/shelves.js` | Store shelf slugs (FR and AR) and the link builder |
 | `www/js/config.js` | Store and services addresses, and the switch for store links |
 | `www/js/i18n.js` | Interface text in both languages |
@@ -93,6 +111,9 @@ Finished lessons are kept on the phone and count in both languages.
      only when that shelf really sells the tool. Check the store's catalogue
      first; a link to a shelf without the item is worse than no link.
    - `quiz`: 1 to 5 questions; `answer` is the index of the right option, from 0.
+   - Every fact must come from a reliable source you read: list it, with
+     its URL, under the lesson in the category's file in `content/research/`
+     (Part B). `content/research/WRITING-BRIEF.md` has the full method.
 3. Write the body in Markdown: `##` sections, numbered steps, and a
    `> **Astuce** :` blockquote for a tip.
 4. `npm run build` (or `npm run watch` while writing) checks the rules, and
@@ -105,19 +126,24 @@ Never rename or move a published lesson file: progress is saved under
 `npm run watch` only watches `content/lessons/`. After editing
 `www/js/tracks.js` or `www/js/shelves.js`, restart it.
 
-To add a track: add it to `www/js/tracks.js` with its pictures (the
-sub-category emoji of the same trade from the store's
-`apps/storefront/src/assets/subcategory-emoji/`, or its group's from
-`category-emoji/` when de9de9.dz has none, never a picture of something
-else; the group's scene from `category-scene/`), copy them into
-`www/assets/`, then write its lessons. A track's `shelf` can be `null` when no store shelf
-sells its tools; the track screen then shows no shop button.
+To add a track: add it to `www/js/tracks.js` with its category (`group`, one
+of the nine keys of `GROUPS`) and its emoji: the sub-category emoji of the
+same trade from the store's `apps/storefront/src/assets/subcategory-emoji/`,
+or its category's from `category-emoji/` when de9de9.dz has none, never a
+picture of something else. Copy the emoji into `www/assets/`, then write its
+lessons. A track's `shelf` can be `null` when no store shelf sells its
+tools; the track screen then shows no shop button. A track or category with
+no lessons yet stays hidden.
 
 ## How the app behaves
 
+- **Screens:** home (with de9de9.dz's band of the nine categories) → a
+  category (`#/g/<category>`) → a track (`#/t/<track>`) → a lesson. The home
+  screen suggests the next lesson of the track you finished a lesson in last.
 - **Back:** every screen is a history entry. The on-screen arrow and Android's
-  back button (handled by `@capacitor/app`) go back one screen; on the home
-  screen, Android's back button leaves the app. A link to a screen that is
+  back button (handled by `@capacitor/app`) go back one screen; opened
+  straight onto a lesson, the arrow walks up: track, category, home. On the
+  home screen, Android's back button leaves the app. A link to a screen that is
   already behind the current one ("Retour au parcours") goes back to it
   instead of stacking it again, and taps in the 300 ms after a screen change
   are ignored, so a double tap only moves one screen.
@@ -147,8 +173,14 @@ sells its tools; the track screen then shows no shop button.
   device. Build it once on each and check the back button, the status bar,
   the notch and the links out.
 - **Content review.** Have the lessons reread by the team in both languages,
-  and the electricity and AC safety content by a qualified electrician and AC
-  technician, before publishing.
+  and checked by a professional of each trade before publishing: an
+  electrician and an AC technician for those courses, a doctor or pharmacist
+  for Suivi santé, the Protection civile's advice for Sécurité incendie, a
+  mechanic for the car. The first wave's facts were checked against search
+  extracts of their sources, not full pages (see `content/research/`).
+- **The other shelves.** `content/research/README.md` maps the courses still
+  to write for every shelf of the shop; most need their sources searched
+  first.
 - **Missing products.** The store's catalogue has no playing cards, no
   two-pole voltage tester (VAT, only a non-contact one), no head torch, leak
   detector, wire strippers or mixer cartridges. Those tools have no store

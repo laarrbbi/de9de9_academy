@@ -16,7 +16,10 @@ in `www/`, no framework or bundler, like the sibling app De9De9 Play
   teach refrigerant handling, work inside the electrical panel, gas, or new
   circuits.
 - **Facts must be checkable.** Methods are verified before they are written
-  (the card tricks were simulated). No invented statistics or prices.
+  (the card tricks were simulated). No invented statistics or prices. Every
+  fact's source goes under its lesson in `content/research/<category>.md`
+  (Part B); new courses follow `content/research/WRITING-BRIEF.md`, and the
+  map of courses still to write is `content/research/README.md`.
 - **Store links** go through `shelfUrl()` with a key from `www/js/shelves.js`,
   and only to a shelf that really sells that tool (check the store's
   `docs/catalog/catalogue-produits.xlsx`, sheet "Catalogue"). No link beats a
@@ -46,7 +49,8 @@ in `www/`, no framework or bundler, like the sibling app De9De9 Play
   read safe areas through `--sat` / `--sab`.
 - **Navigation:** screens are hash routes (`www/js/routes.js`) pushed onto
   history, so Android's back button works through `@capacitor/app`. Keep it
-  installed.
+  installed. Home → category (`#/g/`, the nine `GROUPS` of `tracks.js`, the
+  shop's own) → track → lesson.
 - Interface text goes in `www/js/i18n.js`, in both languages.
 - `www/js/content.js` is generated: edit `content/lessons/`, never that file.
   `cap sync`/`cap copy` rebuild it through the `capacitor:copy:before` script.

@@ -75,7 +75,9 @@ const tap = async (page, selector) => {
 };
 const atHash = (page, hash) => page.waitForFunction((h) => location.hash === h, hash);
 const heading = async (page) => (await page.locator('h1').textContent()).trim();
-const overflows = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+// Wider than the phone (390 px): a page that widens itself is also zoomed out
+// to fit, so innerWidth grows with it and cannot be the yardstick.
+const overflows = (page) => page.evaluate(() => document.documentElement.scrollWidth > 390 || window.innerWidth > 390);
 const stackSize = (page) => page.evaluate(() => history.state.trail.length);
 
 async function answerQuiz(page, { wrongFirst = false } = {}) {
@@ -371,7 +373,7 @@ test('B4: every lesson opens without errors or sideways scrolling, in both langu
       const { LESSONS } = await import('./js/content.js');
       return LESSONS[document.documentElement.lang].map((l) => `#/l/${l.track}/${l.slug}`);
     });
-    assert.equal(lessons.length, 12);
+    assert.equal(lessons.length, TOTAL);
     for (const hash of lessons) {
       await page.goto(server.url + hash);
       await page.waitForSelector('.lesson h1');
@@ -405,10 +407,10 @@ const seedDone = (keys) => (p) =>
 
 test('B44: a lesson finished in French counts in Arabic too', async () => {
   const { page, close } = await open('', { route: seedDone(['magie/la-carte-cle']) });
-  assert.match(await page.locator('.pc-top strong').textContent(), /1 \/ 12/);
+  assert.match(await page.locator('.pc-top strong').textContent(), new RegExp(`1 / ${TOTAL}`));
   await tap(page, '[data-action="lang"]');
   assert.equal(await page.getAttribute('html', 'lang'), 'ar');
-  assert.match(await page.locator('.pc-top strong').textContent(), /1 \/ 12/);
+  assert.match(await page.locator('.pc-top strong').textContent(), new RegExp(`1 / ${TOTAL}`));
   await close();
 });
 

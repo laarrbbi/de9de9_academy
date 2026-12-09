@@ -299,6 +299,10 @@ h1:focus { outline: none; }
 .band ul::-webkit-scrollbar { display: none; }
 .band li { flex: none; }
 .band-disc {
+  /* Anchors its screen-reader name (.sr-only is absolute): without it, the
+     names of the discs scrolled out of view stick out of the band and widen
+     the whole page. */
+  position: relative;
   display: grid;
   place-items: center;
   width: 60px;

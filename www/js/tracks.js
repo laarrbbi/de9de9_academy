@@ -32,8 +32,8 @@ export const TRACKS = [
     id: 'coiffure',
     name: { fr: 'Coiffure', ar: 'تصفيف الشعر' },
     tagline: {
-      fr: 'Sécher, lisser et couper à la maison sans abîmer ses cheveux.',
-      ar: 'جفّف شعرك وملّسه وقصّه في البيت دون أن تتلفه.',
+      fr: 'Sécher, lisser et boucler ses cheveux à la maison sans les abîmer.',
+      ar: 'جفّف شعرك وملّسه وموّجه في البيت دون أن تتلفه.',
     },
     group: 'beaute',
     shelf: 'beaute-coiffure',
